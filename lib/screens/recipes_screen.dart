@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/recipe_summary.dart';
 import '../services/recipe_api.dart';
+import '../services/personal_services.dart';
+import 'recipe_detail_screen.dart';
 
 class RecipesScreen extends StatefulWidget {
-  const RecipesScreen({super.key});
+  const RecipesScreen({this.personal, super.key});
+  final PersonalServices? personal;
 
   @override
   State<RecipesScreen> createState() => _RecipesScreenState();
@@ -42,6 +45,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text('Không tải được công thức.'),
+                Text('${snapshot.error}', textAlign: TextAlign.center),
                 TextButton(
                   onPressed: () {
                     setState(() {
@@ -68,7 +72,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
         final query = searchQuery.trim().toLowerCase();
         final visibleRecipes = recipes.where((recipe) {
           final matchesName = recipe.name.toLowerCase().contains(query);
-          final matchesCategory = selectedCategory == 'Tất cả' ||
+          final matchesCategory =
+              selectedCategory == 'Tất cả' ||
               recipe.category == selectedCategory;
           return matchesName && matchesCategory;
         });
@@ -116,6 +121,16 @@ class _RecipesScreenState extends State<RecipesScreen> {
                     '${recipe.cookTimeMinutes} phút · '
                     '${recipe.servings} khẩu phần',
                   ),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => RecipeDetailScreen(
+                          recipeId: recipe.recipeId,
+                          personal: widget.personal,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
           ],

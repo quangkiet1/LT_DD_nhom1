@@ -3,10 +3,14 @@ import 'package:material_ui/material_ui.dart';
 class LoginRequiredScreen extends StatelessWidget {
   const LoginRequiredScreen({
     required this.featureName,
+    required this.onLogin,
+    this.message,
     super.key,
   });
 
   final String featureName;
+  final VoidCallback onLogin;
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -24,10 +28,12 @@ class LoginRequiredScreen extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Chức năng đăng nhập sẽ được kết nối ở bước tiếp theo.',
+            Text(
+              message ?? 'Bạn cần đăng nhập để tiếp tục.',
               textAlign: TextAlign.center,
             ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onLogin, child: const Text('Đăng nhập')),
           ],
         ),
       ),

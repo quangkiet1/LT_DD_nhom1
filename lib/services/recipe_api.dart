@@ -3,31 +3,50 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'api_config.dart';
+
 class RecipeApi {
-  static const _baseUrl = String.fromEnvironment('API_BASE_URL');
-  static const _timeout = Duration(seconds: 10);
+  static const _timeout = ApiConfig.timeout;
 
   Future<List<Map<String, dynamic>>> getRecipes() async {
-    if (_baseUrl.trim().isEmpty) {
-      throw StateError(
-        'Thiếu API_BASE_URL. Chạy app với --dart-define=API_BASE_URL=<URL gốc '
-        'của API đã mở được trên điện thoại>.',
+    final response = await _get('/api/recipes');
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! List) {
+      throw const FormatException('API công thức phải trả về một JSON array.');
+    }
+    return [
+      for (final item in decoded)
+        if (item is Map<String, dynamic>)
+          item
+        else
+          throw const FormatException(
+            'Mỗi công thức trong JSON array phải là một object.',
+          ),
+    ];
+  }
+
+  /// Returns null only when the API reports that the recipe does not exist.
+  Future<Map<String, dynamic>?> getRecipeById(String recipeId) async {
+    if (recipeId.trim().isEmpty) {
+      throw ArgumentError.value(recipeId, 'recipeId', 'Không được để trống.');
+    }
+    final response = await _get(
+      '/api/recipes/${Uri.encodeComponent(recipeId)}',
+      allowNotFound: true,
+    );
+    if (response.statusCode == 404) return null;
+
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException(
+        'Chi tiết công thức phải là một JSON object.',
       );
     }
+    return decoded;
+  }
 
-    final baseUri = Uri.tryParse(_baseUrl.trim());
-    if (baseUri == null ||
-        !baseUri.hasAuthority ||
-        baseUri.host.isEmpty ||
-        (baseUri.scheme != 'http' && baseUri.scheme != 'https')) {
-      throw ArgumentError.value(
-        _baseUrl,
-        'API_BASE_URL',
-        'Phải là URL đầy đủ bắt đầu bằng http:// hoặc https://.',
-      );
-    }
-
-    final uri = baseUri.resolve('/api/recipes');
+  Future<http.Response> _get(String path, {bool allowNotFound = false}) async {
+    final uri = ApiConfig.uri(path);
     final client = http.Client();
     try {
       final response = await client
@@ -40,26 +59,11 @@ class RecipeApi {
             ),
           );
 
-      if (response.statusCode != 200) {
+      if (response.statusCode != 200 &&
+          !(allowNotFound && response.statusCode == 404)) {
         throw Exception('GET $uri thất bại: HTTP ${response.statusCode}.');
       }
-
-      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-      if (decoded is! List) {
-        throw const FormatException(
-          'API công thức phải trả về một JSON array.',
-        );
-      }
-
-      return [
-        for (final item in decoded)
-          if (item is Map<String, dynamic>)
-            item
-          else
-            throw const FormatException(
-              'Mỗi công thức trong JSON array phải là một object.',
-            ),
-      ];
+      return response;
     } finally {
       client.close();
     }
